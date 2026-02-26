@@ -1,0 +1,54 @@
+# ===========================================
+# .gitignore - FICHIER ESSENTIEL
+# ===========================================
+# Ce fichier empêche Git de versionner des éléments sensibles ou inutiles :
+# - Secrets (.env) : clés API, mots de passe ’ NE JAMAIS exposer sur GitHub
+# - Dépendances (node_modules, venv) : réinstallables avec npm install / pip
+# - Fichiers temporaires et uploads utilisateurs
+# Sans .gitignore, vous risquez de publier des clés API ou 100 000+ fichiers !
+# ===========================================
+
+# Variables d'environnement (clés API, secrets)
+.env
+.env.local
+.env.*.local
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+env/
+*.egg-info/
+.eggs/
+.mypy_cache/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Node / Frontend
+node_modules/
+dist/
+dist-ssr/
+build/
+
+# Uploads (fichiers utilisateurs)
+uploads/*
+!uploads/.gitkeep
+
+# IDE / Éditeurs
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
