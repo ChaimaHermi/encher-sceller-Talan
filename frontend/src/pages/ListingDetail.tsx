@@ -7,6 +7,7 @@ import { getListingImages } from '../utils/listing';
 import { API_BASE } from '../config';
 import { AnalysisOutput } from '../components/AnalysisOutput';
 import { PriceEstimationDisplay } from '../components/PriceEstimationDisplay';
+import { GeneratedPostDisplay } from '../components/GeneratedPostDisplay';
 
 interface Listing {
   listing_id: string;
@@ -43,8 +44,16 @@ export function ListingDetail() {
   const [bidAmount, setBidAmount] = useState('');
   const [bidSuccess, setBidSuccess] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [activeStep, setActiveStep] = useState<number>(1);
   const isSeller = user?.role === 'seller';
   const isBuyer = user?.role === 'buyer';
+
+  // Au chargement/refresh, afficher la phase courante
+  useEffect(() => {
+    if (listing?.pipeline_phase != null) {
+      setActiveStep(listing.pipeline_phase);
+    }
+  }, [listing?.listing_id, listing?.pipeline_phase]);
 
   function refresh() {
     if (!listingId) return;
@@ -120,9 +129,13 @@ export function ListingDetail() {
         {isBuyer && <Link to="/buyer/catalog" className="back-link">← Retour aux enchères</Link>}
       </div>
 
-      {/* Pipeline visible uniquement pour le vendeur */}
-      {isSeller && listing.pipeline_phase != null && (
-        <PipelineStepper currentPhase={listing.pipeline_phase} />
+      {/* Pipeline visible uniquement pour le vendeur — étapes cliquables */}
+      {isSeller && (
+        <PipelineStepper
+          currentPhase={listing.pipeline_phase ?? 1}
+          activeStep={activeStep}
+          onStepClick={setActiveStep}
+        />
       )}
 
       <div className="listing-content">
@@ -141,85 +154,163 @@ export function ListingDetail() {
             <div className="card-no-image">Pas d'image</div>
           )}
         </div>
+
         <div className="listing-info">
-          {listing.category && (
-            <p><strong>Catégorie :</strong> {listing.category}</p>
-          )}
-          {listing.description && (
-            <p><strong>Description :</strong> {listing.description}</p>
-          )}
-          <p><strong>Statut :</strong> {listing.status}</p>
-          {isSeller && listing.pipeline_phase != null && (
-            <p><strong>Phase :</strong> {listing.pipeline_phase} / 6</p>
-          )}
-          {listing.starting_price != null && (
-            <p><strong>Prix de départ :</strong> {listing.starting_price} €</p>
-          )}
-          {listing.participants_count != null && (
-            <p><strong>Participants :</strong> {listing.participants_count}</p>
-          )}
-          {listing.end_time && (
-            <p><strong>Fin :</strong> {new Date(listing.end_time).toLocaleString('fr-FR')}</p>
-          )}
-
-          {/* Acheteur : formulaire d'enchère — pas de pipeline */}
-          {isBuyer && isAuctionActive && (
-            <div className="bid-form">
-              <h3>Proposer un prix</h3>
-              <p>Votre offre reste secrète jusqu'à la clôture. Vous ne voyez pas les offres des autres.</p>
-              <form onSubmit={handleBid}>
-                <div className="bid-input-group">
-                  <input
-                    type="number"
-                    step="0.01"
-                    min={listing.starting_price ?? 0}
-                    placeholder="Montant (€)"
-                    value={bidAmount}
-                    onChange={(e) => setBidAmount(e.target.value)}
-                  />
-                  <button type="submit" className="cta" disabled={actionLoading}>
-                    {actionLoading ? 'Envoi…' : 'Enchérir'}
-                  </button>
+          {/* Vue acheteur : infos + formulaire enchère */}
+          {isBuyer && (
+            <>
+              {listing.category && (
+                <p><strong>Catégorie :</strong> {listing.category}</p>
+              )}
+              {listing.description && (
+                <p><strong>Description :</strong> {listing.description}</p>
+              )}
+              <p><strong>Statut :</strong> {listing.status}</p>
+              {listing.starting_price != null && (
+                <p><strong>Prix de départ :</strong> {listing.starting_price} €</p>
+              )}
+              {listing.participants_count != null && (
+                <p><strong>Participants :</strong> {listing.participants_count}</p>
+              )}
+              {listing.end_time && (
+                <p><strong>Fin :</strong> {new Date(listing.end_time).toLocaleString('fr-FR')}</p>
+              )}
+              {isAuctionActive && (
+                <div className="bid-form">
+                  <h3>Proposer un prix</h3>
+                  <p>Votre offre reste secrète jusqu'à la clôture. Vous ne voyez pas les offres des autres.</p>
+                  <form onSubmit={handleBid}>
+                    <div className="bid-input-group">
+                      <input
+                        type="number"
+                        step="0.01"
+                        min={listing.starting_price ?? 0}
+                        placeholder="Montant (€)"
+                        value={bidAmount}
+                        onChange={(e) => setBidAmount(e.target.value)}
+                      />
+                      <button type="submit" className="cta" disabled={actionLoading}>
+                        {actionLoading ? 'Envoi…' : 'Enchérir'}
+                      </button>
+                    </div>
+                    {bidSuccess && <p className="bid-success">✓ Offre enregistrée (scellée)</p>}
+                    {error && <p className="error">{error}</p>}
+                  </form>
                 </div>
-                {bidSuccess && <p className="bid-success">✓ Offre enregistrée (scellée)</p>}
-                {error && <p className="error">{error}</p>}
-              </form>
-            </div>
+              )}
+            </>
           )}
 
-          {/* Vendeur : résultat analyse authenticité */}
-          {isSeller && listing.ai_analysis && (
-            <div className="ai-analysis-result">
-              <h3>Résultat vérification authenticité</h3>
-              <div className="ai-analysis-scroll">
-                <AnalysisOutput data={listing.ai_analysis} />
-              </div>
+          {/* Vue vendeur : contenu selon l'étape sélectionnée */}
+          {isSeller && (
+            <div className="pipeline-output-area">
+              {activeStep === 1 && (
+                <div className="pipeline-step-content step-upload">
+                  <h3>1. Upload</h3>
+                  <p>Images et informations du produit.</p>
+                  {listing.category && (
+                    <p><strong>Catégorie :</strong> {listing.category}</p>
+                  )}
+                  {listing.description && (
+                    <p><strong>Description :</strong> {listing.description}</p>
+                  )}
+                  <p><strong>Statut :</strong> {listing.status}</p>
+                </div>
+              )}
+
+              {activeStep === 2 && (
+                <div className="pipeline-step-content step-authenticite">
+                  <h3>2. Authenticité</h3>
+                  {listing.ai_analysis ? (
+                    <div className="ai-analysis-result">
+                      <div className="ai-analysis-scroll">
+                        <AnalysisOutput data={listing.ai_analysis} />
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="step-pending">Lancez la vérification authenticité pour voir les résultats.</p>
+                  )}
+                </div>
+              )}
+
+              {activeStep === 3 && (
+                <div className="pipeline-step-content step-prix">
+                  <h3>3. Estimation prix</h3>
+                  {listing.price_estimation ? (
+                    <div className="price-estimation-section">
+                      <PriceEstimationDisplay
+                        data={{
+                          ...listing.price_estimation,
+                          starting_price: listing.starting_price ?? (listing.price_estimation as Record<string, unknown>).median,
+                        }}
+                      />
+                    </div>
+                  ) : (
+                    <p className="step-pending">Lancez l'estimation prix pour voir les résultats.</p>
+                  )}
+                </div>
+              )}
+
+              {activeStep === 4 && (
+                <div className="pipeline-step-content step-post">
+                  <h3>4. Post généré</h3>
+                  {listing.generated_post ? (
+                    <div className="generated-post-section">
+                      <GeneratedPostDisplay data={listing.generated_post as Record<string, unknown>} />
+                    </div>
+                  ) : (
+                    <p className="step-pending">Lancez la génération du post pour voir le résultat.</p>
+                  )}
+                </div>
+              )}
+
+              {activeStep === 5 && (
+                <div className="pipeline-step-content step-smart-contract">
+                  <h3>5. Smart Contract</h3>
+                  {listing.blockchain?.auction_address ? (
+                    <div className="blockchain-info">
+                      <p><strong>Adresse :</strong> <code>{listing.blockchain.auction_address}</code></p>
+                      <Link to={`/auction/${listing.blockchain.auction_address}`} className="cta">
+                        Voir l'enchère
+                      </Link>
+                    </div>
+                  ) : (
+                    <p className="step-pending">Déployez sur blockchain pour créer l'enchère.</p>
+                  )}
+                </div>
+              )}
+
+              {activeStep === 6 && (
+                <div className="pipeline-step-content step-enchere">
+                  <h3>6. Enchère</h3>
+                  <p><strong>Statut :</strong> {listing.status}</p>
+                  {listing.starting_price != null && (
+                    <p><strong>Prix de départ :</strong> {listing.starting_price} €</p>
+                  )}
+                  {listing.participants_count != null && (
+                    <p><strong>Participants :</strong> {listing.participants_count}</p>
+                  )}
+                  {listing.end_time && (
+                    <p><strong>Fin :</strong> {new Date(listing.end_time).toLocaleString('fr-FR')}</p>
+                  )}
+                  {listing.blockchain?.auction_address && (
+                    <Link to={`/auction/${listing.blockchain.auction_address}`} className="cta">
+                      Voir l'enchère
+                    </Link>
+                  )}
+                </div>
+              )}
+
+              {canAdvance && (
+                <button
+                  className="cta pipeline-btn"
+                  onClick={handlePipelineStep}
+                  disabled={actionLoading}
+                >
+                  {actionLoading ? 'En cours…' : NEXT_STEP[listing.pipeline_phase!].label}
+                </button>
+              )}
             </div>
-          )}
-          {isSeller && listing.price_estimation && (
-            <div className="price-estimation-section">
-              <h3>Estimation prix</h3>
-              <PriceEstimationDisplay
-                data={{
-                  ...listing.price_estimation,
-                  starting_price: listing.starting_price ?? (listing.price_estimation as Record<string, unknown>).median,
-                }}
-              />
-            </div>
-          )}
-          {isSeller && canAdvance && (
-            <button
-              className="cta pipeline-btn"
-              onClick={handlePipelineStep}
-              disabled={actionLoading}
-            >
-              {actionLoading ? 'En cours…' : NEXT_STEP[listing.pipeline_phase!].label}
-            </button>
-          )}
-          {isSeller && listing.blockchain?.auction_address && (
-            <Link to={`/auction/${listing.blockchain.auction_address}`} className="cta">
-              Voir l'enchère
-            </Link>
           )}
         </div>
       </div>

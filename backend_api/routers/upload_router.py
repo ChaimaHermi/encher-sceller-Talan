@@ -303,21 +303,105 @@ async def run_pricing(listing_id: str, user=Depends(require_seller)):
 
 @router.post("/listing/{listing_id}/generate")
 async def run_post_gen(listing_id: str, user=Depends(require_seller)):
+    import asyncio
+    from dataclasses import asdict
+    from backend_ai.agents.post_generator import AuctionPostGenerator
+
     coll = get_listings_collection()
     listing = await coll.find_one({"listing_id": listing_id, "seller_id": user["user_id"]})
     if not listing:
         raise HTTPException(404, "Listing introuvable")
+
+    images = listing.get("images") or ([listing["image"]] if listing.get("image") else [])
+    image_path = None
+    temp_file_path = None
+    if images:
+        first_img = images[0]
+        image_bytes = first_img.get("data")
+        if image_bytes:
+            ext = first_img.get("filename", "image.jpg").split(".")[-1].lower() or "jpg"
+            fd, temp_file_path = tempfile.mkstemp(suffix=f".{ext}", prefix="post_")
+            try:
+                os.write(fd, image_bytes)
+                os.close(fd)
+                image_path = temp_file_path
+            except Exception:
+                if fd >= 0:
+                    try:
+                        os.close(fd)
+                    except Exception:
+                        pass
+                if temp_file_path and os.path.exists(temp_file_path):
+                    os.remove(temp_file_path)
+        if not image_path:
+            local = first_img.get("local_path")
+            if local and os.path.isfile(local):
+                image_path = local
+            elif local and os.path.isfile(os.path.abspath(local)):
+                image_path = os.path.abspath(local)
+
+    item_name = listing.get("title") or "Objet d'art"
+    category = listing.get("category") or "Collectible"
+    description = listing.get("description") or ""
+    ai_analysis = listing.get("ai_analysis") or {}
+    starting_bid = listing.get("starting_price")
+
+    def _run():
+        generator = AuctionPostGenerator()
+        if image_path:
+            return generator.generate_combined(
+                image_path=image_path,
+                item_name=item_name,
+                category=category,
+                description=description,
+                validation_result=ai_analysis,
+                starting_bid=starting_bid,
+            )
+        return generator.generate_from_details(
+            item_name=item_name,
+            category=category,
+            description=description,
+            validation_result=ai_analysis,
+            starting_bid=starting_bid,
+        )
+
+    try:
+        loop = asyncio.get_event_loop()
+        post = await loop.run_in_executor(None, _run)
+        post_dict = asdict(post)
+    except Exception as e:
+        import logging
+        logging.exception("Erreur génération post")
+        post_dict = {
+            "title": item_name,
+            "description": description or "Description à compléter.",
+            "highlights": [],
+            "estimated_value": f"{float(starting_bid):,.0f} €" if starting_bid else "Contact pour estimation",
+            "condition_summary": "Voir description",
+            "authenticity_statement": "",
+            "call_to_action": "Placez votre enchère !",
+            "hashtags": ["enchères", "vente"],
+            "full_post": f"🔨 {item_name}\n\n{description or 'Description à compléter.'}",
+            "engine_used": "fallback",
+        }
+    finally:
+        if temp_file_path and os.path.exists(temp_file_path):
+            try:
+                os.remove(temp_file_path)
+            except Exception:
+                pass
+
     await coll.update_one(
         {"listing_id": listing_id},
         {"$set": {
             "pipeline_phase": 4,
             "status": "POSTED",
-            "title": "Objet d'art - Titre généré par IA",
-            "generated_post": {"title": "...", "description": "..."},
+            "title": post_dict.get("title", item_name),
+            "generated_post": post_dict,
             "updated_at": datetime.utcnow(),
         }}
     )
-    return {"message": "Post généré", "phase": 4}
+    return {"message": "Post généré", "phase": 4, "generated_post": post_dict}
 
 
 @router.post("/listing/{listing_id}/deploy")
