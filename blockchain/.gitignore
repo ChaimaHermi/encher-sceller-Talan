@@ -1,0 +1,43 @@
+# Dependencies
+node_modules/
+.pnp/
+.pnp.js
+
+# Build artifacts
+artifacts/
+cache/
+coverage/
+coverage.json
+
+# Environment files
+.env
+.env.local
+.env.*.local
+
+# Hardhat
+typechain/
+typechain-types/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*
+
+# Test artifacts
+gas-report.txt
+
+# Deployment history (keep .env.example but not actual deployments)
+deployments/
+
+# Misc
+*.bak
+*.tmp
