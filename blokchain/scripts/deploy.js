@@ -1,26 +1,18 @@
 import hre from "hardhat";
 
 async function main() {
-  const [deployer] = await hre.ethers.getSigners();
-  console.log("Deploiement avec le compte:", deployer.address);
+  const startingPriceEth = process.env.DEPLOY_STARTING_PRICE || "0.01";
+  const durationDays = process.env.DEPLOY_DURATION_DAYS || "7";
 
-  // Paramètres de l'enchère
-  const startingPrice = hre.ethers.parseEther("0.01"); // 0.01 ETH prix minimum
-  const durationSeconds = 7 * 24 * 60 * 60; // 7 jours
+  const startingPrice = hre.ethers.parseEther(startingPriceEth);
+  const durationSeconds = parseInt(durationDays, 10) * 24 * 60 * 60;
 
   const SealedAuction = await hre.ethers.getContractFactory("SealedAuction");
   const contract = await SealedAuction.deploy(startingPrice, durationSeconds);
-
   await contract.waitForDeployment();
   const address = await contract.getAddress();
 
-  console.log("----------------------------------------");
-  console.log("SealedAuction deploye avec succes !");
-  console.log("Adresse du contrat:", address);
-  console.log("Vendeur (seller):", deployer.address);
-  console.log("Prix de depart:", hre.ethers.formatEther(startingPrice), "ETH");
-  console.log("Duree:", durationSeconds / 86400, "jours");
-  console.log("----------------------------------------");
+  console.log(JSON.stringify({ address }));
 }
 
 main().catch((err) => {

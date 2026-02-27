@@ -19,10 +19,12 @@ contract SealedAuction {
     Auction public auction;
     mapping(address => uint256) public bids;
     mapping(address => bool) public refunded;
+    bool public canceled;
 
     event AuctionCreated(address indexed seller, uint256 startingPrice, uint256 endTime);
     event BidPlaced(address indexed bidder, uint256 amount);
     event AuctionSettled(address indexed winner, uint256 amount);
+    event AuctionCanceled(address indexed seller);
 
     constructor(uint256 _startingPrice, uint256 _durationSeconds) {
         require(_startingPrice > 0, "Prix de depart invalide");
@@ -47,6 +49,7 @@ contract SealedAuction {
     function placeBid() external payable {
         require(!auction.settled, "Enchere terminee");
         require(block.timestamp < auction.endTime, "Enchere expiree");
+        require(msg.sender != auction.seller, "Le vendeur ne peut pas encherir");
         require(bids[msg.sender] == 0, "Vous avez deja encheri");
         require(msg.value >= auction.startingPrice, "Offre inferieure au prix minimum");
         require(msg.value > auction.highestBid, "Offre insuffisante pour battre la meilleure");
@@ -59,16 +62,26 @@ contract SealedAuction {
     }
 
     /**
-     * @dev Clôturer l'enchère et transférer les fonds au vendeur.
-     * Appelable uniquement par le vendeur après endTime.
+     * @dev Clôturer l'enchère et transférer les fonds au vendeur (après endTime).
      */
     function settleAuction() external {
         require(!auction.settled, "Deja reglee");
         require(msg.sender == auction.seller, "Non autorise");
         require(block.timestamp >= auction.endTime, "Enchere en cours");
+        _settle();
+    }
 
+    /**
+     * @dev Clôturer l'enchère anticipée — le vendeur peut clôturer à tout moment.
+     */
+    function settleAuctionEarly() external {
+        require(!auction.settled, "Deja reglee");
+        require(msg.sender == auction.seller, "Non autorise");
+        _settle();
+    }
+
+    function _settle() private {
         auction.settled = true;
-
         if (auction.highestBidder != address(0)) {
             (bool ok, ) = auction.seller.call{value: auction.highestBid}("");
             require(ok, "Transfert echoue");
@@ -77,12 +90,26 @@ contract SealedAuction {
     }
 
     /**
-     * @dev Rembourser les enchérisseurs perdants (hors gagnant).
+     * @dev Annuler l'enchère — le vendeur peut supprimer son enchère à tout moment.
+     * Les enchérisseurs pourront récupérer leur mise via withdrawRefund.
+     */
+    function cancelAuction() external {
+        require(!auction.settled, "Deja reglee");
+        require(msg.sender == auction.seller, "Non autorise");
+        auction.settled = true;
+        canceled = true;
+        emit AuctionCanceled(msg.sender);
+    }
+
+    /**
+     * @dev Rembourser : enchérisseurs perdants (clôture normale) ou tous (annulation).
      */
     function withdrawRefund() external {
         require(auction.settled, "Enchere non terminee");
         require(bids[msg.sender] > 0, "Aucune offre");
-        require(msg.sender != auction.highestBidder, "Vous avez gagne");
+        if (!canceled) {
+            require(msg.sender != auction.highestBidder, "Vous avez gagne");
+        }
         require(!refunded[msg.sender], "Deja rembourse");
 
         refunded[msg.sender] = true;
