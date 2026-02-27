@@ -69,3 +69,14 @@ export async function placeBid(listingId: string, amount: number) {
   }
   return res.json();
 }
+
+export async function updateListingBlockchain(listingId: string, auctionAddress: string, txHash: string = '') {
+  const res = await authFetch(`/api/auctions/confirm/create?listing_id=${encodeURIComponent(listingId)}&auction_address=${encodeURIComponent(auctionAddress)}&tx_hash=${encodeURIComponent(txHash || '0x')}`, {
+    method: 'POST',
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || 'Erreur');
+  }
+  return res.json();
+}

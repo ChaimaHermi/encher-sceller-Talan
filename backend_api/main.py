@@ -5,6 +5,7 @@ from fastapi.staticfiles import StaticFiles
 from backend_api.routers.upload_router import router as upload_router
 from backend_api.routers.auth_router import router as auth_router
 from backend_api.routers.listings_router import router as listings_router
+from backend_api.routers.auction_router import router as auction_router
 from backend_api.database.mongo import connect_to_mongo, close_mongo_connection
 
 app = FastAPI(title="Sealed Auction API")
@@ -35,6 +36,7 @@ async def shutdown():
 app.include_router(auth_router, prefix="/api")
 app.include_router(upload_router, prefix="/api")
 app.include_router(listings_router, prefix="/api")
+app.include_router(auction_router, prefix="/api")
 
 UPLOADS_DIR = os.path.join(os.path.dirname(__file__), "..", "uploads")
 if os.path.isdir(UPLOADS_DIR):

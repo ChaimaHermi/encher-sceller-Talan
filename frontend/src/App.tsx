@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
+import { Web3Provider } from './context/Web3Context';
 import { Layout } from './components/Layout';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { Home } from './pages/Home';
@@ -17,6 +18,7 @@ function App() {
   return (
     <ThemeProvider>
     <AuthProvider>
+    <Web3Provider>
       <BrowserRouter>
         <Routes>
           <Route path="/" element={<Layout />}>
@@ -60,6 +62,7 @@ function App() {
           </Route>
         </Routes>
       </BrowserRouter>
+    </Web3Provider>
     </AuthProvider>
     </ThemeProvider>
   );

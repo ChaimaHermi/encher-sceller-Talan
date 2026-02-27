@@ -1,0 +1,20 @@
+{
+  "networks": {
+    "11155111": {
+      "name": "Sepolia Testnet",
+      "chainId": 11155111,
+      "factoryAddress": "",
+      "rpcUrl": "https://sepolia.infura.io/v3/",
+      "blockExplorer": "https://sepolia.etherscan.io"
+    },
+    "31337": {
+      "name": "Localhost",
+      "chainId": 31337,
+      "factoryAddress": "",
+      "rpcUrl": "http://127.0.0.1:8545",
+      "blockExplorer": ""
+    }
+  },
+  "supportedChainIds": [11155111, 31337],
+  "defaultChainId": 11155111
+}

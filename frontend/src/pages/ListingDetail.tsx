@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { getListing, runPipelineStep, placeBid } from '../api/client';
+import { getListing, runPipelineStep, placeBid, updateListingBlockchain } from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import { useWeb3 } from '../context/Web3Context';
 import { PipelineStepper } from '../components/PipelineStepper';
 import { getListingImages } from '../utils/listing';
 import { API_BASE } from '../config';
@@ -38,6 +39,15 @@ const NEXT_STEP: Record<number, { label: string; step: 'analyze' | 'estimate' | 
 export function ListingDetail() {
   const { listingId } = useParams<{ listingId: string }>();
   const { user } = useAuth();
+  const { 
+    account, 
+    isConnected, 
+    isCorrectNetwork, 
+    connectWallet, 
+    switchNetwork, 
+    createAuction,
+    formatEth 
+  } = useWeb3();
   const [listing, setListing] = useState<Listing | null>(null);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
@@ -47,6 +57,13 @@ export function ListingDetail() {
   const [activeStep, setActiveStep] = useState<number>(1);
   const isSeller = user?.role === 'seller';
   const isBuyer = user?.role === 'buyer';
+
+  // Blockchain deployment state
+  const [reservePriceEth, setReservePriceEth] = useState('0.01');
+  const [commitDuration, setCommitDuration] = useState('60');
+  const [revealDuration, setRevealDuration] = useState('30');
+  const [deployError, setDeployError] = useState<string | null>(null);
+  const [deploySuccess, setDeploySuccess] = useState<string | null>(null);
 
   // Au chargement/refresh, afficher la phase courante
   useEffect(() => {
@@ -73,6 +90,13 @@ export function ListingDetail() {
     if (!listingId || !listing) return;
     const next = NEXT_STEP[listing.pipeline_phase!];
     if (!next) return;
+    
+    // For deploy step, we handle blockchain deployment separately
+    if (next.step === 'deploy') {
+      // Don't process here - it's handled by handleBlockchainDeploy
+      return;
+    }
+    
     setActionLoading(true);
     setError(null);
     try {
@@ -80,6 +104,62 @@ export function ListingDetail() {
       refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erreur');
+    } finally {
+      setActionLoading(false);
+    }
+  }
+
+  async function handleBlockchainDeploy() {
+    if (!listingId || !listing) return;
+    
+    // Validation
+    const reserveNum = parseFloat(reservePriceEth);
+    const commitNum = parseInt(commitDuration);
+    const revealNum = parseInt(revealDuration);
+    
+    if (isNaN(reserveNum) || reserveNum <= 0) {
+      setDeployError('Le prix de réserve doit être supérieur à 0');
+      return;
+    }
+    if (isNaN(commitNum) || commitNum < 5) {
+      setDeployError('La durée de soumission doit être d\'au moins 5 minutes');
+      return;
+    }
+    if (isNaN(revealNum) || revealNum < 5) {
+      setDeployError('La durée de révélation doit être d\'au moins 5 minutes');
+      return;
+    }
+    
+    setActionLoading(true);
+    setDeployError(null);
+    setDeploySuccess(null);
+    
+    try {
+      // Get item details from listing
+      const itemName = listing.title || `Listing ${listing.listing_id.slice(0, 8)}`;
+      const itemDescription = listing.description || '';
+      const imageUrl = listing.images?.[0]?.filename 
+        ? `${API_BASE}/uploads/${listing.images[0].filename}` 
+        : '';
+      
+      // Create auction on blockchain
+      const { auctionAddress, txHash } = await createAuction(
+        itemName,
+        itemDescription,
+        imageUrl,
+        listing.listing_id,
+        reservePriceEth,
+        commitNum,
+        revealNum
+      );
+      
+      // Update backend with auction address
+      await updateListingBlockchain(listingId, auctionAddress, txHash);
+      
+      setDeploySuccess(`Enchère créée! Adresse: ${auctionAddress.slice(0, 10)}...`);
+      refresh();
+    } catch (err) {
+      setDeployError(err instanceof Error ? err.message : 'Erreur de déploiement');
     } finally {
       setActionLoading(false);
     }
@@ -118,7 +198,8 @@ export function ListingDetail() {
   if (!listing) return null;
 
   const images = getListingImages(listing);
-  const canAdvance = isSeller && listing.pipeline_phase != null && listing.pipeline_phase < 5 && NEXT_STEP[listing.pipeline_phase];
+  // Skip pipeline_phase 4 (deploy) since it's handled by blockchain form
+  const canAdvance = isSeller && listing.pipeline_phase != null && listing.pipeline_phase < 4 && NEXT_STEP[listing.pipeline_phase];
   const isAuctionActive = listing.status === 'AUCTION_ACTIVE';
 
   return (
@@ -274,8 +355,74 @@ export function ListingDetail() {
                         Voir l'enchère
                       </Link>
                     </div>
+                  ) : !isConnected ? (
+                    <div className="wallet-connect-section">
+                      <p>Connectez votre portefeuille MetaMask pour déployer l'enchère sur la blockchain.</p>
+                      <button 
+                        onClick={() => connectWallet().catch(e => setDeployError(e.message))} 
+                        className="cta metamask-btn"
+                      >
+                        🦊 Connecter MetaMask
+                      </button>
+                      {deployError && <p className="error">{deployError}</p>}
+                    </div>
+                  ) : !isCorrectNetwork ? (
+                    <div className="network-switch-section">
+                      <p>Veuillez passer au réseau Sepolia pour déployer.</p>
+                      <button 
+                        onClick={() => switchNetwork().catch(e => setDeployError(e.message))} 
+                        className="cta"
+                      >
+                        Changer de réseau
+                      </button>
+                      {deployError && <p className="error">{deployError}</p>}
+                    </div>
                   ) : (
-                    <p className="step-pending">Déployez sur blockchain pour créer l'enchère.</p>
+                    <div className="deploy-form">
+                      <p className="wallet-connected">
+                        ✓ Connecté: {account?.slice(0, 6)}...{account?.slice(-4)}
+                      </p>
+                      <div className="deploy-fields">
+                        <label>
+                          <span>Prix de réserve (ETH)</span>
+                          <input
+                            type="number"
+                            step="0.001"
+                            min="0"
+                            value={reservePriceEth}
+                            onChange={(e) => setReservePriceEth(e.target.value)}
+                            placeholder="0.01"
+                          />
+                        </label>
+                        <label>
+                          <span>Durée soumission (minutes)</span>
+                          <input
+                            type="number"
+                            min="5"
+                            value={commitDuration}
+                            onChange={(e) => setCommitDuration(e.target.value)}
+                          />
+                        </label>
+                        <label>
+                          <span>Durée révélation (minutes)</span>
+                          <input
+                            type="number"
+                            min="5"
+                            value={revealDuration}
+                            onChange={(e) => setRevealDuration(e.target.value)}
+                          />
+                        </label>
+                      </div>
+                      {deployError && <p className="error">{deployError}</p>}
+                      {deploySuccess && <p className="success">{deploySuccess}</p>}
+                      <button 
+                        onClick={handleBlockchainDeploy} 
+                        disabled={actionLoading}
+                        className="cta"
+                      >
+                        {actionLoading ? 'Déploiement en cours...' : 'Déployer sur blockchain'}
+                      </button>
+                    </div>
                   )}
                 </div>
               )}

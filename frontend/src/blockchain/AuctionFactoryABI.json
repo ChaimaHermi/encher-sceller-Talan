@@ -1,0 +1,134 @@
+[
+  {
+    "anonymous": false,
+    "inputs": [
+      { "indexed": true, "internalType": "address", "name": "auctionAddress", "type": "address" },
+      { "indexed": true, "internalType": "address", "name": "seller", "type": "address" },
+      { "indexed": true, "internalType": "string", "name": "listingId", "type": "string" },
+      { "indexed": false, "internalType": "string", "name": "itemName", "type": "string" },
+      { "indexed": false, "internalType": "uint256", "name": "reservePrice", "type": "uint256" },
+      { "indexed": false, "internalType": "uint256", "name": "commitDeadline", "type": "uint256" },
+      { "indexed": false, "internalType": "uint256", "name": "revealDeadline", "type": "uint256" }
+    ],
+    "name": "AuctionCreated",
+    "type": "event"
+  },
+  {
+    "inputs": [{ "internalType": "uint256", "name": "", "type": "uint256" }],
+    "name": "allAuctions",
+    "outputs": [{ "internalType": "address", "name": "", "type": "address" }],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [{ "internalType": "address", "name": "", "type": "address" }],
+    "name": "auctionMetadata",
+    "outputs": [
+      { "internalType": "string", "name": "itemName", "type": "string" },
+      { "internalType": "string", "name": "itemDescription", "type": "string" },
+      { "internalType": "string", "name": "imageUrl", "type": "string" },
+      { "internalType": "string", "name": "listingId", "type": "string" },
+      { "internalType": "address", "name": "seller", "type": "address" },
+      { "internalType": "uint256", "name": "createdAt", "type": "uint256" }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      { "internalType": "string", "name": "_itemName", "type": "string" },
+      { "internalType": "string", "name": "_itemDescription", "type": "string" },
+      { "internalType": "string", "name": "_imageUrl", "type": "string" },
+      { "internalType": "string", "name": "_listingId", "type": "string" },
+      { "internalType": "uint256", "name": "_reservePrice", "type": "uint256" },
+      { "internalType": "uint256", "name": "_commitDuration", "type": "uint256" },
+      { "internalType": "uint256", "name": "_revealDuration", "type": "uint256" }
+    ],
+    "name": "createAuction",
+    "outputs": [{ "internalType": "address", "name": "auctionAddress", "type": "address" }],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      { "internalType": "uint256", "name": "_offset", "type": "uint256" },
+      { "internalType": "uint256", "name": "_limit", "type": "uint256" }
+    ],
+    "name": "getActiveAuctions",
+    "outputs": [
+      { "internalType": "address[]", "name": "activeAuctions", "type": "address[]" },
+      { "internalType": "uint256", "name": "count", "type": "uint256" }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [{ "internalType": "string", "name": "_listingId", "type": "string" }],
+    "name": "getAuctionByListingId",
+    "outputs": [{ "internalType": "address", "name": "auctionAddress", "type": "address" }],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "getAuctionCount",
+    "outputs": [{ "internalType": "uint256", "name": "count", "type": "uint256" }],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [{ "internalType": "address", "name": "_auction", "type": "address" }],
+    "name": "getAuctionMetadata",
+    "outputs": [
+      { "internalType": "string", "name": "itemName", "type": "string" },
+      { "internalType": "string", "name": "itemDescription", "type": "string" },
+      { "internalType": "string", "name": "imageUrl", "type": "string" },
+      { "internalType": "string", "name": "listingId", "type": "string" },
+      { "internalType": "address", "name": "seller", "type": "address" },
+      { "internalType": "uint256", "name": "createdAt", "type": "uint256" }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      { "internalType": "uint256", "name": "_offset", "type": "uint256" },
+      { "internalType": "uint256", "name": "_limit", "type": "uint256" }
+    ],
+    "name": "getAuctions",
+    "outputs": [{ "internalType": "address[]", "name": "auctions", "type": "address[]" }],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [{ "internalType": "address", "name": "_seller", "type": "address" }],
+    "name": "getSellerAuctions",
+    "outputs": [{ "internalType": "address[]", "name": "", "type": "address[]" }],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [{ "internalType": "address", "name": "", "type": "address" }],
+    "name": "isValidAuction",
+    "outputs": [{ "internalType": "bool", "name": "", "type": "bool" }],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [{ "internalType": "string", "name": "", "type": "string" }],
+    "name": "listingToAuction",
+    "outputs": [{ "internalType": "address", "name": "", "type": "address" }],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      { "internalType": "address", "name": "", "type": "address" },
+      { "internalType": "uint256", "name": "", "type": "uint256" }
+    ],
+    "name": "sellerAuctions",
+    "outputs": [{ "internalType": "address", "name": "", "type": "address" }],
+    "stateMutability": "view",
+    "type": "function"
+  }
+]
