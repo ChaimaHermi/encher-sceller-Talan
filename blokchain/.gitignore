@@ -1,0 +1,9 @@
+# Hardhat
+cache/
+artifacts/
+typechain-types/
+coverage/
+coverage.json
+
+# Env local (redondant si déjà en racine, mais explicite)
+.env
